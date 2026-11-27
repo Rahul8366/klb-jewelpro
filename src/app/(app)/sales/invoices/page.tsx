@@ -1,0 +1,608 @@
+"use client";
+
+import { useAccessInfo } from "@/components/access-context";
+import { useMemo, useState } from "react";
+import { Input } from "@/components/ui/input";
+import Link from "next/link";
+import { useMutation, useQuery } from "convex/react";
+import { useStoneFields } from "@/hooks/use-stone-fields";
+import { api } from "../../../../../convex/_generated/api";
+import {
+  Eye,
+  Pencil,
+  Plus,
+  Printer,
+  Receipt,
+  Search,
+  Filter,
+  Calendar,
+  Building2,
+  FileSpreadsheet,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { periodRange } from "@/components/report-kit";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { TransactionReportDialog } from "@/components/transaction-report-dialog";
+import { ExportSaleLinesButton } from "@/components/export-sale-lines-button";
+import { ImportBillsDialog } from "@/components/import-bills-dialog";
+import { DeleteDocumentButton } from "@/components/delete-document-button";
+import { DeletedBadge, DeletedNote, DeletedToggle, RestoreBillButton } from "@/components/deleted-badge";
+import { useRecordSelection } from "@/hooks/use-record-selection";
+import { BulkRecordActions } from "@/components/bulk-record-actions";
+import { HeldBillsCard } from "@/components/held-bills";
+import { formatPaise } from "@/lib/money";
+import { mgToGramsDisplay } from "@/lib/jewelry-calc";
+import { getUserErrorMessage } from "@/lib/user-error";
+import type { Id } from "../../../../../convex/_generated/dataModel";
+
+function SaleDetailDialog({
+  saleId,
+  deleted,
+  onClose,
+}: {
+  saleId: Id<"sales">;
+  /** Set for a soft-deleted invoice: shown read-only, with when and why. */
+  deleted?: { at?: number; reason?: string; number: string };
+  onClose: () => void;
+}) {
+  const cancel = useMutation(api.sales.cancel);
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const items = useQuery(api.sales.getItems, { saleId });
+  const showStone = useStoneFields();
+  const oldGoldExchange = useQuery(api.sales.getOldGoldExchange, { saleId });
+  const { can } = useAccessInfo();
+  const canEdit = can("sale", "edit") && !deleted;
+  const canDelete = can("sale", "delete") && !deleted;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader className="flex flex-row items-center justify-between pr-6">
+          <DialogTitle>Sale items</DialogTitle>
+          <div className="flex flex-wrap gap-2">
+            {canDelete && (
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={deleting}
+                onClick={async () => {
+                  const reason = window.prompt(
+                    "Delete invoice and reverse its stock and payments. Enter a reason:",
+                  );
+                  if (!reason?.trim()) return;
+                  setDeleting(true);
+                  try {
+                    await cancel({ saleId, reason });
+                    onClose();
+                  } catch (e) {
+                    setError(getUserErrorMessage(e, "Delete failed"));
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+              >
+                Delete
+              </Button>
+            )}
+            {canEdit && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/sales/new?edit=${saleId}`}>
+                  <Pencil className="h-4 w-4" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            {!deleted && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/sales/invoices/${saleId}/print`} target="_blank">
+                  <Printer className="h-4 w-4" />
+                  Print A5 / Share
+                </Link>
+              </Button>
+            )}
+          </div>
+        </DialogHeader>
+        {deleted && (
+          <div className="flex flex-col gap-2">
+            <DeletedNote deletedAt={deleted.at} reason={deleted.reason} />
+            <RestoreBillButton table="sales" id={saleId} name={deleted.number} onRestored={onClose} />
+          </div>
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {items === undefined ? (
+          <p className="text-sm text-muted-foreground">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No items</p>
+        ) : (
+          <div className="space-y-3">
+            {items.map((i) => (
+              <div
+                key={i._id}
+                className="flex items-center justify-between border-b pb-2 text-sm"
+              >
+                <div>
+                  <p className="font-medium">Jewellery Item · {mgToGramsDisplay(i.netWeightMg)}g</p>
+                  <p className="text-xs text-muted-foreground">
+                    Gross {mgToGramsDisplay(i.grossWeightMg)}g
+                    {showStone && i.stoneWeightMg ? ` (${mgToGramsDisplay(i.stoneWeightMg)}g stone)` : ""} @{" "}
+                    {i.unitPricePaise ? `${formatPaise(i.unitPricePaise)}/pc` : `${formatPaise(i.ratePerGramPaise)}/g`}
+                  </p>
+                </div>
+                <p className="font-medium">{formatPaise(i.lineTotalPaise)}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        {oldGoldExchange && (
+          <div className="rounded-md border border-border p-3 text-sm">
+            <p className="font-medium">Old gold / silver exchange</p>
+            <p className="text-muted-foreground">
+              {mgToGramsDisplay(oldGoldExchange.netWeightMg)}g net (after{" "}
+              {(oldGoldExchange.meltingDeductionBasisPoints / 100).toFixed(2)}% melting deduction) @{" "}
+              {formatPaise(oldGoldExchange.ratePerGramPaise)}/g ={" "}
+              <span className="font-medium text-foreground">
+                {formatPaise(oldGoldExchange.exchangeValuePaise)}
+              </span>
+            </p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const localDay = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// Sale Invoices matching Page 16 of Client PDF
+export default function SalesInvoicesPage() {
+  const sales = useQuery(api.sales.list, { includeDeleted: true });
+  const customers = useQuery(api.customers.list);
+  const access = useQuery(api.organizations.getMyAccess);
+  const [selected, setSelected] = useState<Id<"sales"> | null>(null);
+  const [search, setSearch] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [timePeriod, setTimePeriod] = useState("all-time");
+  const [userFilter, setUserFilter] = useState("all");
+  // Red "Deleted" button: show only the soft-deleted invoices (view / restore), else only live ones.
+  const [showDeleted, setShowDeleted] = useState(false);
+  const members = useQuery(api.memberships.listMembers);
+  const selectCompany = useMutation(api.organizations.selectCompany);
+
+  function applyPeriod(value: string) {
+    setTimePeriod(value);
+    if (value === "all-time") {
+      setDateFrom("");
+      setDateTo("");
+    } else if (value !== "custom") {
+      const r = periodRange(value as Parameters<typeof periodRange>[0]);
+      setDateFrom(localDay(r.startDate));
+      setDateTo(localDay(r.endDate));
+    }
+  }
+
+  const { can } = useAccessInfo();
+  const canEdit = can("sale", "edit");
+  const canDelete = can("sale", "delete");
+
+  const customerName = useMemo(() => {
+    const map = new Map<string, string>();
+    customers?.forEach((c) => map.set(c._id, c.name));
+    return map;
+  }, [customers]);
+
+  const filteredSales = useMemo(() => {
+    return sales?.filter((row) => {
+      const q = search.trim().toLowerCase();
+      const customer = customerName.get(row.customerId)?.toLowerCase() ?? "";
+      const day = localDay(row.createdAt);
+      return (
+        (!q || row.invoiceNumber.toLowerCase().includes(q) || customer.includes(q)) &&
+        (userFilter === "all" || row.createdByUserId === userFilter) &&
+        (!dateFrom || day >= dateFrom) &&
+        (!dateTo || day <= dateTo)
+      );
+    });
+  }, [sales, search, dateFrom, dateTo, userFilter, customerName]);
+
+  // Soft-deleted invoices are listed (marked Deleted) but never counted, exported or bulk-selected.
+  const liveSales = useMemo(() => filteredSales?.filter((row) => row.status !== "cancelled"), [filteredSales]);
+  const deletedSales = useMemo(() => filteredSales?.filter((row) => row.status === "cancelled"), [filteredSales]);
+  const rows = showDeleted ? deletedSales : liveSales;
+  const selection = useRecordSelection(
+    liveSales?.map((row) => row._id) ?? [],
+    `sales:${search}:${dateFrom}:${dateTo}:${userFilter}`,
+  );
+
+  const totals = liveSales?.reduce(
+    (sum, row) => ({
+      total: sum.total + row.totalPaise,
+      paid: sum.paid + row.amountPaidPaise,
+    }),
+    { total: 0, paid: 0 },
+  );
+
+  const totalAmount = totals?.total ?? 0;
+  const receivedAmount = totals?.paid ?? 0;
+  const balanceAmount = Math.max(0, totalAmount - receivedAmount);
+
+  return (
+    <div className="mx-auto flex max-w-7xl flex-col gap-5">
+      {/* Top Header & New Bill Button */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Sale Invoices</h1>
+          <p className="text-xs text-muted-foreground">
+            Manage sales bills, invoices, received amounts, and outstanding customer balances.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {sales && (
+            <TransactionReportDialog
+              label={selection.count ? `Export ${selection.count} selected` : "Export Excel / CSV"}
+              filename="sales-invoices"
+              rows={
+                selection.count
+                  ? (liveSales ?? []).filter((row) => selection.has(row._id))
+                  : liveSales ?? []
+              }
+              fields={[
+                {
+                  id: "date",
+                  label: "Date",
+                  value: (s) => new Date(s.createdAt).toLocaleDateString("en-IN"),
+                },
+                { id: "invoice", label: "Invoice No.", value: (s) => s.invoiceNumber },
+                {
+                  id: "party",
+                  label: "Party Name",
+                  value: (s) => customerName.get(s.customerId) ?? "—",
+                },
+                { id: "total", label: "Total", value: (s) => formatPaise(s.totalPaise) },
+                { id: "paid", label: "Received / Paid", value: (s) => formatPaise(s.amountPaidPaise) },
+                {
+                  id: "balance",
+                  label: "Balance Due",
+                  value: (s) => formatPaise(Math.max(0, s.totalPaise - s.amountPaidPaise)),
+                },
+                { id: "gst", label: "GST Type", value: (s) => (s.isGst ? "GST" : "Non-GST") },
+                {
+                  id: "payment",
+                  label: "Payment Status",
+                  value: (s) =>
+                    s.amountPaidPaise >= s.totalPaise
+                      ? "Paid"
+                      : s.amountPaidPaise > 0
+                        ? "Partly paid"
+                        : "Unpaid",
+                },
+              ]}
+            />
+          )}
+          {sales && (
+            <ExportSaleLinesButton
+              saleIds={selection.count ? selection.ids : (liveSales ?? []).map((row) => row._id)}
+              dateFrom={dateFrom}
+              dateTo={dateTo}
+            />
+          )}
+          {can("sale", "add") && <ImportBillsDialog kind="sale" />}
+          <Button
+            asChild
+            className="rounded-xl bg-[#171717] hover:bg-black text-[#F2D58A] dark:bg-[#D4AF37] dark:hover:bg-[#C5A030] dark:text-black font-semibold shadow-xs border border-[#D4AF37]/35"
+          >
+            <Link href="/sales/new">
+              <Plus className="h-4 w-4" />
+              Add Sale
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter Bar matching Page 16 (Filter by: [This Month] [Date Range] [All Firms]) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3 sm:p-4 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-xs font-semibold text-muted-foreground">Filter by :</span>
+          <Select value={timePeriod} onValueChange={applyPeriod}>
+            <SelectTrigger className="h-8.5 w-40 text-xs" aria-label="Period">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all-time">All Sale Invoices</SelectItem>
+              <SelectItem value="today">Today</SelectItem>
+              <SelectItem value="this-week">This Week</SelectItem>
+              <SelectItem value="this-month">This Month</SelectItem>
+              <SelectItem value="last-month">Last Month</SelectItem>
+              <SelectItem value="this-quarter">This Quarter</SelectItem>
+              <SelectItem value="this-fy">This Financial Year</SelectItem>
+              <SelectItem value="custom">Custom</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="flex items-center gap-1.5">
+            <Input
+              type="date"
+              aria-label="From date"
+              value={dateFrom}
+              onChange={(e) => { setDateFrom(e.target.value); setTimePeriod("custom"); }}
+              className="h-8.5 text-xs w-32"
+            />
+            <span className="text-xs text-muted-foreground">To</span>
+            <Input
+              type="date"
+              aria-label="To date"
+              value={dateTo}
+              onChange={(e) => { setDateTo(e.target.value); setTimePeriod("custom"); }}
+              className="h-8.5 text-xs w-32"
+            />
+          </div>
+
+          {/* Each firm (company) keeps its own books, so picking another firm switches to it. */}
+          {access?.organization && (
+            <Select
+              value={access.organization._id}
+              onValueChange={(id) => id !== access.organization?._id && void selectCompany({ organizationId: id as Id<"organizations"> })}
+            >
+              <SelectTrigger className="h-8.5 max-w-52 text-xs" aria-label="Firm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {access.companies.map((c) => (
+                  <SelectItem key={c.organizationId} value={c.organizationId}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          <Select value={userFilter} onValueChange={setUserFilter}>
+            <SelectTrigger className="h-8.5 w-32 text-xs" aria-label="User">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Users</SelectItem>
+              {members?.map((m) => (
+                <SelectItem key={m._id} value={m.userId}>{m.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <DeletedToggle active={showDeleted} count={deletedSales?.length ?? 0} onChange={setShowDeleted} />
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search invoice or customer"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-8.5 h-8.5 text-xs rounded-lg"
+          />
+        </div>
+      </div>
+
+      {/* 3 Summary Cards matching Page 16 (Total Sales Amount / Received / Balance) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Card className="border-border/80 shadow-xs">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Total Sales Amount
+              </p>
+            </div>
+            <h2 className="mt-2 text-2xl font-bold text-foreground tabular-nums">
+              {formatPaise(totalAmount)}
+            </h2>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 shadow-xs">
+          <CardContent className="p-4 sm:p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Received
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+              {formatPaise(receivedAmount)}
+            </h2>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/80 shadow-xs">
+          <CardContent className="p-4 sm:p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Balance Due
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-rose-600 tabular-nums">
+              {formatPaise(balanceAmount)}
+            </h2>
+          </CardContent>
+        </Card>
+      </div>
+
+      <HeldBillsCard kind="sale" />
+
+      <BulkRecordActions selection={selection} table="sales" />
+
+      {/* Transactions Table matching Page 16 */}
+      <Card className="border-border/80 shadow-xs">
+        <div className="flex items-center justify-between border-b px-5 py-3.5 bg-muted/10">
+          <h3 className="font-semibold text-sm">Transactions</h3>
+          <span className="text-xs text-muted-foreground">
+            {rows ? (showDeleted ? `${rows.length} deleted invoices (not counted in totals)` : `${rows.length} Invoices`) : "Loading…"}
+          </span>
+        </div>
+        <CardContent className="p-0">
+          {sales === undefined ? (
+            <p className="p-6 text-sm text-muted-foreground text-center">Loading invoices…</p>
+          ) : rows?.length === 0 && showDeleted ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">No deleted invoices in this period.</p>
+          ) : rows?.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-14 text-center">
+              <Receipt className="h-8 w-8 text-muted-foreground/50" />
+              <p className="text-sm font-medium text-foreground">No Transaction Found</p>
+              <p className="text-xs text-muted-foreground">We could not find any transactions.</p>
+              <Button
+                asChild
+                size="sm"
+                className="mt-2 bg-[#d93025] hover:bg-[#b3261e] text-white"
+              >
+                <Link href="/sales/new">Add Sale</Link>
+              </Button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-b bg-muted/30 text-xs text-muted-foreground">
+                    <TableHead className="w-10">
+                      <Checkbox
+                        aria-label="Select all"
+                        checked={
+                          selection.all ? true : selection.partial ? "indeterminate" : false
+                        }
+                        onCheckedChange={(checked) => selection.selectAll(checked === true)}
+                      />
+                    </TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Invoice no</TableHead>
+                    <TableHead>Party Name</TableHead>
+                    <TableHead className="print:hidden">Item</TableHead>
+                    <TableHead className="print:hidden">Box No</TableHead>
+                    <TableHead>Transaction</TableHead>
+                    <TableHead>Payment Type</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="w-24 text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows?.map((s) => {
+                    const deleted = s.status === "cancelled";
+                    return (
+                    <TableRow
+                      key={s._id}
+                      data-state={selection.has(s._id) ? "selected" : undefined}
+                      className={`cursor-pointer hover:bg-muted/30 ${deleted ? "bg-red-50/60 text-muted-foreground dark:bg-red-950/20" : ""}`}
+                      onClick={() => setSelected(s._id)}
+                    >
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        {!deleted && (
+                          <Checkbox
+                            aria-label={`Select ${s.invoiceNumber}`}
+                            checked={selection.has(s._id)}
+                            onCheckedChange={() => selection.toggle(s._id)}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {new Date(s.createdAt).toLocaleDateString("en-IN")}
+                      </TableCell>
+                      <TableCell className={`font-semibold text-xs ${deleted ? "text-muted-foreground line-through" : "text-primary"}`}>
+                        {s.invoiceNumber}
+                      </TableCell>
+                      <TableCell className="font-medium text-xs">
+                        {customerName.get(s.customerId) ?? "Cash Customer"}
+                      </TableCell>
+                      <TableCell className="max-w-48 truncate text-xs print:hidden" title={s.itemNames.join(", ")}>
+                        {s.itemNames.length ? s.itemNames.join(", ") : "—"}
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums print:hidden">
+                        {s.boxNumbers.length ? s.boxNumbers.join(", ") : "—"}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {deleted ? (
+                          <DeletedBadge deletedAt={s.cancelledAt ?? s.deletedAt} reason={s.cancelReason} />
+                        ) : (
+                          <Badge variant="outline" className="text-[11px] font-normal">
+                            {s.isGst ? "GST Sale" : "Retail Sale"}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs capitalize text-muted-foreground">
+                        {s.reportPaymentType || "Cash / Mixed"}
+                      </TableCell>
+                      <TableCell className={`text-right font-semibold text-xs tabular-nums ${deleted ? "line-through" : "text-foreground"}`}>
+                        {formatPaise(s.totalPaise)}
+                      </TableCell>
+                      <TableCell className="text-right font-medium text-xs tabular-nums">
+                        {deleted ? (
+                          <span>—</span>
+                        ) : s.totalPaise - s.amountPaidPaise > 0 ? (
+                          <span className="text-rose-600">
+                            {formatPaise(s.totalPaise - s.amountPaidPaise)}
+                          </span>
+                        ) : (
+                          <span className="text-emerald-600">₹ 0.00</span>
+                        )}
+                      </TableCell>
+                      <TableCell
+                        className="text-right"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title={`View ${s.invoiceNumber}`}
+                            onClick={() => setSelected(s._id)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </Button>
+                          {!deleted && (
+                            <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+                              <Link href={`/sales/invoices/${s._id}/print`} target="_blank">
+                                <Printer className="h-3.5 w-3.5" />
+                              </Link>
+                            </Button>
+                          )}
+                          {deleted && <RestoreBillButton compact table="sales" id={s._id} name={s.invoiceNumber} />}
+                          {(canEdit || canDelete) && s.status === "finalized" && (
+                            <>
+                              {canEdit && <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+                                <Link href={`/sales/new?edit=${s._id}`}>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </Link>
+                              </Button>}
+                              <DeleteDocumentButton
+                                compact
+                                table="sales"
+                                id={s._id}
+                                name={s.invoiceNumber}
+                              />
+                            </>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {selected && (() => {
+        const row = sales?.find((s) => s._id === selected);
+        const deleted = row?.status === "cancelled" ? { at: row.cancelledAt ?? row.deletedAt, reason: row.cancelReason, number: row.invoiceNumber } : undefined;
+        return <SaleDetailDialog saleId={selected} deleted={deleted} onClose={() => setSelected(null)} />;
+      })()}
+    </div>
+  );
+}
