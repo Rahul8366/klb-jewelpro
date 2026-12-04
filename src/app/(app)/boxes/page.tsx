@@ -11,18 +11,20 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { useBoxes } from "@/hooks/use-boxes";
 import { api } from "../../../../convex/_generated/api";
-import { Package, Pencil, Plus, Search } from "lucide-react";
+import { ArrowRightLeft, Pencil, Plus, QrCode, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Doc, Id } from "../../../../convex/_generated/dataModel";
 import { mgToGramsDisplay } from "@/lib/jewelry-calc";
 import { METAL_LABEL } from "@/lib/box-label";
 import { toast } from "@/components/toaster";
 import { BoxItemsSection, type BoxEntryRow } from "@/components/box-items";
+import { BoxVisualIcon } from "@/components/box-visual-icon";
 
 type Metal = "gold" | "silver";
 
@@ -70,9 +72,9 @@ function MetalSelect({ id, value, onChange }: { id: string; value: Metal | ""; o
 
 function StatTile({ label, value, unit, tone }: { label: string; value: string; unit?: string; tone?: string }) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2.5 shadow-xs">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className={`mt-0.5 text-lg font-bold tabular-nums ${tone ?? ""}`}>{value}{unit && <span className="ml-1 text-xs font-normal text-muted-foreground">{unit}</span>}</p>
+    <div className="rounded-xl border bg-card px-3.5 py-2.5 shadow-xs">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 text-lg font-bold tabular-nums ${tone ?? ""}`}>{value}{unit && <span className="ml-1 text-xs font-medium text-muted-foreground">{unit}</span>}</p>
     </div>
   );
 }
@@ -120,23 +122,18 @@ function CreateBoxForm({ onCreated }: { onCreated: (boxId: Id<"boxes">) => void 
   }
 
   return (
-    <Card size="sm" className="shadow-xs">
-      <CardHeader className="border-b"><CardTitle className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide"><Plus className="h-4 w-4 text-primary" />Create new box</CardTitle></CardHeader>
-      <CardContent>
-        <form className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void handleCreate(); }}>
-          <div className="grid gap-1"><Label htmlFor="new-box-number">Box serial number *</Label><Input id="new-box-number" type="number" min="1" step="1" placeholder="101" value={boxNumber} onChange={(e) => setBoxNumber(e.target.value)} /></div>
-          <div className="grid gap-1"><Label htmlFor="new-box-metal">Metal *</Label><MetalSelect id="new-box-metal" value={metal} onChange={setMetal} /></div>
-          <div className="grid gap-1"><Label htmlFor="new-box-label">Box name</Label><Input id="new-box-label" maxLength={60} placeholder="e.g. Silver Chains" value={label} onChange={(e) => setLabel(e.target.value)} /></div>
-          <CategoryTypeFields idPrefix="new-box" category={category} boxType={boxType} onCategory={setCategory} onBoxType={setBoxType} />
-          <div className="grid gap-1"><Label htmlFor="new-box-location">Godown / location</Label><Input id="new-box-location" maxLength={60} placeholder="Main Shop" value={location} onChange={(e) => setLocation(e.target.value)} /></div>
-          <div className="grid gap-1 sm:col-span-2"><Label htmlFor="new-box-description">Box description</Label><Input id="new-box-description" maxLength={200} placeholder="Optional" value={description} onChange={(e) => setDescription(e.target.value)} /></div>
-          <p className="text-xs text-muted-foreground sm:col-span-2">Each box number is unique. After creating the box, add the items inside it — each item with its HSN, purity, gross and net weight, pieces, wastage, making, prices, discount and tax. One box can hold several items (e.g. necklaces and a few small rings).</p>
-          <Button type="submit" disabled={creating} className="sm:col-span-2"><Plus className="h-4 w-4" />{creating ? "Creating…" : "Create Box"}</Button>
-          {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
-          {done && <p role="status" className="text-sm text-success sm:col-span-2">{done}</p>}
-        </form>
-      </CardContent>
-    </Card>
+    <form className="grid gap-x-3 gap-y-2.5 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void handleCreate(); }}>
+      <div className="grid gap-1"><Label htmlFor="new-box-number">Box serial number *</Label><Input id="new-box-number" type="number" min="1" step="1" placeholder="101" value={boxNumber} onChange={(e) => setBoxNumber(e.target.value)} /></div>
+      <div className="grid gap-1"><Label htmlFor="new-box-metal">Metal *</Label><MetalSelect id="new-box-metal" value={metal} onChange={setMetal} /></div>
+      <div className="grid gap-1"><Label htmlFor="new-box-label">Box name</Label><Input id="new-box-label" maxLength={60} placeholder="e.g. Silver Chains" value={label} onChange={(e) => setLabel(e.target.value)} /></div>
+      <CategoryTypeFields idPrefix="new-box" category={category} boxType={boxType} onCategory={setCategory} onBoxType={setBoxType} />
+      <div className="grid gap-1"><Label htmlFor="new-box-location">Godown / location</Label><Input id="new-box-location" maxLength={60} placeholder="Main Shop" value={location} onChange={(e) => setLocation(e.target.value)} /></div>
+      <div className="grid gap-1 sm:col-span-2"><Label htmlFor="new-box-description">Box description</Label><Input id="new-box-description" maxLength={200} placeholder="Optional" value={description} onChange={(e) => setDescription(e.target.value)} /></div>
+      <p className="text-xs text-muted-foreground sm:col-span-2">Each box number is unique. After creating the box, add the items inside it — each item with its HSN, purity, gross and net weight, pieces, wastage, making, prices, discount and tax. One box can hold several items (e.g. necklaces and a few small rings).</p>
+      <Button type="submit" disabled={creating} className="sm:col-span-2"><Plus className="h-4 w-4" />{creating ? "Creating…" : "Create Box"}</Button>
+      {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
+      {done && <p role="status" className="text-sm text-success sm:col-span-2">{done}</p>}
+    </form>
   );
 }
 
@@ -207,29 +204,29 @@ function BoxDetailDialog({ box, onClose }: { box: BoxRow; onClose: () => void })
         </div>
         <BoxItemsSection box={box} entries={box.entries} />
         <div className="grid items-start gap-3 lg:grid-cols-2">
-        <BoxEditForm key={`${box._id}-${box.boxNumber}-${box.metal ?? ""}`} box={box} />
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent stock movements</p>
-          {movements === undefined ? (
-            <p className="text-sm text-muted-foreground">Loading…</p>
-          ) : movements.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No stock movements yet.</p>
-          ) : (
-            <ul className="erp-scroll flex max-h-80 flex-col divide-y overflow-y-auto rounded-md border text-sm">
-              {movements.map((m) => (
-                <li key={m._id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="font-medium">{SOURCE_LABEL[m.sourceTable] ?? m.sourceTable}{m.productName ? ` · ${m.productName}` : ""}</p>
-                    <p className="truncate text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("en-IN")}{m.note ? ` · ${m.note}` : ""}</p>
-                  </div>
-                  <span className={`shrink-0 font-mono tabular-nums ${m.direction === "in" ? "text-success" : "text-destructive"}`}>
-                    {m.direction === "in" ? "+" : "−"}{mgToGramsDisplay(m.netWeightMg)} g{m.quantity ? ` · ${m.quantity} pcs` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          <BoxEditForm key={`${box._id}-${box.boxNumber}-${box.metal ?? ""}`} box={box} />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent stock movements</p>
+            {movements === undefined ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : movements.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No stock movements yet.</p>
+            ) : (
+              <ul className="erp-scroll flex max-h-80 flex-col divide-y overflow-y-auto rounded-md border text-sm">
+                {movements.map((m) => (
+                  <li key={m._id} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{SOURCE_LABEL[m.sourceTable] ?? m.sourceTable}{m.productName ? ` · ${m.productName}` : ""}</p>
+                      <p className="truncate text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleDateString("en-IN")}{m.note ? ` · ${m.note}` : ""}</p>
+                    </div>
+                    <span className={`shrink-0 font-mono tabular-nums ${m.direction === "in" ? "text-success" : "text-destructive"}`}>
+                      {m.direction === "in" ? "+" : "−"}{mgToGramsDisplay(m.netWeightMg)} g{m.quantity ? ` · ${m.quantity} pcs` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -269,12 +266,104 @@ function SetupFromItemList() {
   );
 }
 
+function MetalBadgePill({ metal }: { metal?: Metal }) {
+  if (metal === "gold") {
+    return (
+      <span className="inline-flex items-center rounded-md bg-amber-100/90 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+        {METAL_LABEL.gold}
+      </span>
+    );
+  }
+  if (metal === "silver") {
+    return (
+      <span className="inline-flex items-center rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        {METAL_LABEL.silver}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center rounded-md border border-amber-500/50 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+      Metal not set
+    </span>
+  );
+}
+
+function BoxVisualCard({
+  box,
+  selected,
+  onToggleSelect,
+  onOpen,
+}: {
+  box: BoxRow;
+  selected: boolean;
+  onToggleSelect: () => void;
+  onOpen: () => void;
+}) {
+  const secondaryMeta = [box.boxType, box.location].filter(Boolean).join(" · ") || box.category;
+
+  return (
+    <div
+      className={`group relative flex flex-col rounded-2xl border bg-card p-4 shadow-xs transition-all hover:border-amber-500/50 hover:shadow-md ${
+        selected ? "border-primary bg-primary/[0.02] ring-1 ring-primary/20" : ""
+      } ${box.isActive ? "" : "opacity-60"}`}
+    >
+      <div className="absolute top-3.5 left-3.5 z-10">
+        <Checkbox
+          aria-label={`Select Box ${box.boxNumber}`}
+          checked={selected}
+          onCheckedChange={onToggleSelect}
+          className="bg-background/80"
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`View Box ${box.boxNumber}`}
+        className="flex flex-1 flex-col items-center pt-1 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded-xl"
+      >
+        <BoxVisualIcon metal={box.metal} label={box.label} category={box.category} />
+
+        <h2 className="mt-3 line-clamp-1 text-sm font-bold text-foreground">
+          Box {box.boxNumber}
+          {box.label ? ` · ${box.label}` : ""}
+        </h2>
+
+        <p className="mt-1 text-lg font-extrabold tracking-tight tabular-nums text-foreground">
+          {mgToGramsDisplay(box.weightMg)}
+          <span className="ml-1 text-xs font-medium text-muted-foreground">g</span>
+        </p>
+
+        <p className="text-xs text-muted-foreground tabular-nums">
+          {box.pieces} pieces
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+          <MetalBadgePill metal={box.metal} />
+          {secondaryMeta && (
+            <span className="inline-flex max-w-full items-center truncate rounded-md border border-[#E5DEC9] bg-[#F6F1E4] px-2 py-0.5 text-[11px] font-medium text-[#6B5D3F] dark:border-stone-700 dark:bg-stone-800/80 dark:text-stone-300">
+              {secondaryMeta}
+            </span>
+          )}
+          {!box.isActive && (
+            <Badge variant="secondary" className="px-2 py-0.5 text-[11px] font-normal">
+              Inactive
+            </Badge>
+          )}
+        </div>
+      </button>
+    </div>
+  );
+}
+
 export default function BoxOverviewPage() {
   const boxes = useBoxes();
   const products = useQuery(api.products.list);
   const [search, setSearch] = useState("");
   const [metalFilter, setMetalFilter] = useState<Metal | "">("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [activeTab, setActiveTab] = useState<"grid" | "manage">("grid");
+  const [createOpen, setCreateOpen] = useState(false);
   const [selectedBox, setSelectedBox] = useState<Id<"boxes"> | null>(null);
 
   const stats = useMemo(() => {
@@ -309,13 +398,8 @@ export default function BoxOverviewPage() {
   return (
     <>
       <div className="erp-fill flex w-full flex-col gap-3">
-        <div className="shrink-0">
-          <h1 className="text-xl font-bold tracking-tight">Box Overview</h1>
-          <p className="text-xs text-muted-foreground">Box-wise stock and weight. Sales deduct the gross weight from the selected box; purchases add to it.</p>
-        </div>
-
         {/* Totals and metal-wise stock in one row */}
-        <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
           <StatTile label="Total boxes" value={boxes ? String(stats.totalBoxes) : "—"} />
           <StatTile label="Total stock weight" value={boxes ? mgToGramsDisplay(stats.weightMg) : "—"} unit="g" />
           <StatTile label="Total pieces" value={boxes ? String(stats.pieces) : "—"} />
@@ -323,82 +407,191 @@ export default function BoxOverviewPage() {
           <StatTile label="Gold" value={mgToGramsDisplay(stats.goldMg)} unit="g" tone="text-amber-600 dark:text-amber-400" />
           <StatTile label="Silver" value={mgToGramsDisplay(stats.silverMg)} unit="g" tone="text-slate-500 dark:text-slate-300" />
         </div>
+
         {stats.unsetCount > 0 && (
           <p className="shrink-0 text-xs text-amber-600">{stats.unsetCount} box{stats.unsetCount === 1 ? " has" : "es have"} no metal set — open the box and choose Gold or Silver so it is counted here and billing can check it.</p>
         )}
 
         <SetupFromItemList />
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(320px,380px)_1fr]">
-          <div className="erp-scroll min-h-0 lg:overflow-y-auto">
-            <CreateBoxForm onCreated={setSelectedBox} />
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "grid" | "manage")} className="flex min-h-0 flex-1 flex-col gap-3">
+          {/* Tabs + Create New Box CTA */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b pb-1">
+            <TabsList variant="line" className="h-9 gap-4 p-0">
+              <TabsTrigger
+                value="grid"
+                className="px-1 pb-2 text-sm font-medium text-muted-foreground after:bottom-[-5px] after:h-0.5 after:bg-[#C59B27] data-active:font-semibold data-active:text-foreground"
+              >
+                Visual Box Grid
+              </TabsTrigger>
+              <TabsTrigger
+                value="manage"
+                className="px-1 pb-2 text-sm font-medium text-muted-foreground after:bottom-[-5px] after:h-0.5 after:bg-[#C59B27] data-active:font-semibold data-active:text-foreground"
+              >
+                Setup &amp; Manage
+              </TabsTrigger>
+            </TabsList>
+
+            <Button type="button" size="sm" onClick={() => setCreateOpen(true)} className="mb-1 rounded-lg px-3.5">
+              <Plus className="h-4 w-4" />
+              Create New Box
+            </Button>
           </div>
 
-          {/* Box list: search and filters on top, list scrolls inside */}
-          <div className="flex min-h-0 flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/20 p-3">
-          <div className="relative min-w-48 flex-1">
-            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-9 pl-9" placeholder="Search box number, name or location" value={search} onChange={(e) => setSearch(e.target.value)} />
+          {/* Search & Filters */}
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <div className="relative min-w-52 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-10 rounded-xl bg-card pl-10 shadow-xs"
+                placeholder="Search box number, name or location"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+            <select
+              aria-label="Filter by metal"
+              className="h-10 rounded-xl border bg-card px-3.5 text-sm shadow-xs"
+              value={metalFilter}
+              onChange={(e) => setMetalFilter(e.target.value as Metal | "")}
+            >
+              <option value="">All metals</option>
+              <option value="gold">Gold</option>
+              <option value="silver">Silver</option>
+            </select>
+            <select
+              aria-label="Filter by box category"
+              className="h-10 rounded-xl border bg-card px-3.5 text-sm shadow-xs"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+            >
+              <option value="">All categories</option>
+              {categoriesInUse.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
-          <select aria-label="Filter by metal" className="h-9 rounded-md border bg-background px-3 text-sm" value={metalFilter} onChange={(e) => setMetalFilter(e.target.value as Metal | "")}>
-            <option value="">All metals</option>
-            <option value="gold">Gold</option>
-            <option value="silver">Silver</option>
-          </select>
-          <select aria-label="Filter by box category" className="h-9 rounded-md border bg-background px-3 text-sm" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-            <option value="">All categories</option>
-            {categoriesInUse.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
 
-        <BulkRecordActions selection={selection} table="boxes" />
-        <div className="erp-scroll max-h-[70vh] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
-        {filtered === undefined ? (
-          <p className="p-4 text-sm text-muted-foreground">Loading…</p>
-        ) : filtered.length === 0 ? (
-          <p className="py-12 text-center text-sm text-muted-foreground">{boxes?.length ? "No boxes match your search." : "No boxes yet. Create your first box on the left."}</p>
-        ) : (
-              <ul className="divide-y">
-                {filtered.map((box) => (
-                  <li key={box._id} className={`flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 ${selection.has(box._id) ? "bg-primary/5" : ""} ${box.isActive ? "" : "opacity-60"}`}>
-                    <Checkbox aria-label={`Select Box ${box.boxNumber}`} checked={selection.has(box._id)} onCheckedChange={() => selection.toggle(box._id)} />
-                    <button type="button" onClick={() => setSelectedBox(box._id)} className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View Box ${box.boxNumber}`}>
-                      <span className="flex min-w-0 items-center gap-3">
-                        <Package className="h-5 w-5 shrink-0 text-primary" />
-                        <span className="min-w-0">
-                          <span className="block font-semibold">Box {box.boxNumber}{box.label ? <span className="font-normal text-muted-foreground"> · {box.label}</span> : null}</span>
-                          <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            {box.metal ? <Badge variant="outline" className="font-normal">{METAL_LABEL[box.metal]}</Badge> : <Badge variant="outline" className="border-amber-500/50 font-normal text-amber-600">Metal not set</Badge>}
-                            {box.category && <span>{box.category}</span>}
-                            {box.boxType && <span>· {box.boxType}</span>}
-                            {box.location && <span>· {box.location}</span>}
-                            {box.entries.length > 0 && <span className="truncate">· {box.entries.map((e) => e.productName).join(", ")}</span>}
-                            {!box.isActive && <Badge variant="secondary" className="font-normal">Inactive</Badge>}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block font-semibold tabular-nums">{mgToGramsDisplay(box.weightMg)} g</span>
-                        <span className="block text-xs text-muted-foreground tabular-nums">{box.pieces} pieces</span>
-                      </span>
-                    </button>
-                    <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setSelectedBox(box._id)} aria-label={`Edit Box ${box.boxNumber}`}>
-                      <Pencil className="h-3.5 w-3.5" />
+          {/* Visual Box Grid Tab */}
+          <TabsContent value="grid" className="flex min-h-0 flex-1 flex-col gap-3">
+            {selection.count > 0 && <BulkRecordActions selection={selection} table="boxes" />}
+
+            <div className="erp-scroll min-h-0 flex-1 overflow-y-auto pr-0.5">
+              {filtered === undefined ? (
+                <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+              ) : filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center rounded-2xl border bg-card py-14 text-center shadow-xs">
+                  <p className="text-sm text-muted-foreground">
+                    {boxes?.length ? "No boxes match your search." : "No boxes yet. Click Create New Box to add your first box."}
+                  </p>
+                  {!boxes?.length && (
+                    <Button type="button" size="sm" className="mt-3" onClick={() => setCreateOpen(true)}>
+                      <Plus className="h-4 w-4" />
+                      Create New Box
                     </Button>
-                    <DeleteRecordButton
-                      table="boxes"
-                      id={box._id}
-                      name={`Box ${box.boxNumber}`}
-                      confirmMessage={`Delete Box ${box.boxNumber}?${box.weightMg !== 0 || box.pieces !== 0 ? ` Its stock (${mgToGramsDisplay(box.weightMg)} g, ${box.pieces} pcs) will be removed from stock.` : ""} A box used on a sale or purchase bill cannot be deleted.`}
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3.5 pb-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                  {filtered.map((box) => (
+                    <BoxVisualCard
+                      key={box._id}
+                      box={box}
+                      selected={selection.has(box._id)}
+                      onToggleSelect={() => selection.toggle(box._id)}
+                      onOpen={() => setSelectedBox(box._id)}
                     />
-                  </li>
-                ))}
-              </ul>
-        )}
-        </div>
-          </div>
-        </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Setup & Manage Tab */}
+          <TabsContent value="manage" className="flex min-h-0 flex-1 flex-col gap-3">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Box-wise stock and weight. Sales deduct the gross weight from the selected box; purchases add to it.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/inventory/adjustments"><SlidersHorizontal className="h-3.5 w-3.5" />Stock Adjustments</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/boxes/transfers"><ArrowRightLeft className="h-3.5 w-3.5" />Box Transfers</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/boxes/labels"><QrCode className="h-3.5 w-3.5" />Barcode Labels</Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs">
+              <BulkRecordActions selection={selection} table="boxes" />
+              <div className="erp-scroll max-h-[70vh] min-h-0 flex-1 overflow-y-auto lg:max-h-none">
+                {filtered === undefined ? (
+                  <p className="p-4 text-sm text-muted-foreground">Loading…</p>
+                ) : filtered.length === 0 ? (
+                  <p className="py-12 text-center text-sm text-muted-foreground">
+                    {boxes?.length ? "No boxes match your search." : "No boxes yet. Click Create New Box to add your first box."}
+                  </p>
+                ) : (
+                  <ul className="divide-y">
+                    {filtered.map((box) => (
+                      <li key={box._id} className={`flex items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/30 ${selection.has(box._id) ? "bg-primary/5" : ""} ${box.isActive ? "" : "opacity-60"}`}>
+                        <Checkbox aria-label={`Select Box ${box.boxNumber}`} checked={selection.has(box._id)} onCheckedChange={() => selection.toggle(box._id)} />
+                        <button type="button" onClick={() => setSelectedBox(box._id)} className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`View Box ${box.boxNumber}`}>
+                          <span className="flex min-w-0 items-center gap-3">
+                            <BoxVisualIcon metal={box.metal} label={box.label} category={box.category} size="sm" />
+                            <span className="min-w-0">
+                              <span className="block font-semibold">Box {box.boxNumber}{box.label ? <span className="font-normal text-muted-foreground"> · {box.label}</span> : null}</span>
+                              <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                                <MetalBadgePill metal={box.metal} />
+                                {box.category && <span>{box.category}</span>}
+                                {box.boxType && <span>· {box.boxType}</span>}
+                                {box.location && <span>· {box.location}</span>}
+                                {box.entries.length > 0 && <span className="truncate">· {box.entries.map((e) => e.productName).join(", ")}</span>}
+                                {!box.isActive && <Badge variant="secondary" className="font-normal">Inactive</Badge>}
+                              </span>
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right">
+                            <span className="block font-semibold tabular-nums">{mgToGramsDisplay(box.weightMg)} g</span>
+                            <span className="block text-xs text-muted-foreground tabular-nums">{box.pieces} pieces</span>
+                          </span>
+                        </button>
+                        <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setSelectedBox(box._id)} aria-label={`Edit Box ${box.boxNumber}`}>
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <DeleteRecordButton
+                          table="boxes"
+                          id={box._id}
+                          name={`Box ${box.boxNumber}`}
+                          confirmMessage={`Delete Box ${box.boxNumber}?${box.weightMg !== 0 || box.pieces !== 0 ? ` Its stock (${mgToGramsDisplay(box.weightMg)} g, ${box.pieces} pcs) will be removed from stock.` : ""} A box used on a sale or purchase bill cannot be deleted.`}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
+
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Plus className="h-4 w-4 text-primary" />
+                Create New Box
+              </DialogTitle>
+            </DialogHeader>
+            <CreateBoxForm
+              onCreated={(boxId) => {
+                setCreateOpen(false);
+                setSelectedBox(boxId);
+              }}
+            />
+          </DialogContent>
+        </Dialog>
 
         {selectedBoxRecord && <BoxDetailDialog box={selectedBoxRecord} onClose={() => setSelectedBox(null)} />}
       </div>
